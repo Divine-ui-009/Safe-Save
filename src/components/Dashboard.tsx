@@ -24,6 +24,7 @@ interface DashboardProps {
 export function Dashboard({ onNavigate }: DashboardProps) {
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [savingsHistory, setSavingsHistory] = useState<any[]>(demoSavingsData);
+  const [groupSavings, setGroupSavings] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -45,6 +46,33 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     } catch {
       // keep demo data on error
     }
+  }, []);
+
+  useEffect(() => {
+    const loadGroup = () => {
+      try {
+        const approved = JSON.parse(localStorage.getItem('safe_save_approved_members') || '[]');
+        if (!Array.isArray(approved)) { setGroupSavings(0); return; }
+        const total = approved.reduce((acc: number, m: any) => {
+          if (Array.isArray(m.savings) && m.savings.length) return acc + m.savings.reduce((s: number, d: any) => s + Number(d.amount || 0), 0);
+          return acc + Number(m.totalSavings || 0);
+        }, 0);
+        setGroupSavings(total);
+      } catch {
+        setGroupSavings(0);
+      }
+    };
+
+    loadGroup();
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key) return;
+      if (e.key.startsWith('safe_save_approved_members') || e.key === 'safe_save_users') loadGroup();
+    };
+    const onCustom = () => loadGroup();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('safe_save_approved_members_updated', onCustom as EventListener);
+    window.addEventListener('safe_save_users_updated', onCustom as EventListener);
+    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('safe_save_approved_members_updated', onCustom as EventListener); window.removeEventListener('safe_save_users_updated', onCustom as EventListener); };
   }, []);
 
   const fullName = currentUser?.fullName || 'Member';
@@ -82,7 +110,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           
           <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
             <p className="text-emerald-100 text-sm mb-1">Group Savings</p>
-            <h3 className="text-white">₳45,890</h3>
+            <h3 className="text-white">₳{groupSavings.toLocaleString()}</h3>
             <div className="flex items-center gap-1 mt-2">
               <ArrowUpRight className="w-4 h-4 text-emerald-200" />
               <span className="text-emerald-200 text-sm">+8.3%</span>
@@ -136,7 +164,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             </div>
             <p className="text-slate-600 text-sm">Active Loans</p>
           </div>
-          <h3 className="text-slate-800">₳{userLoanBalance.toLocaleString()}</h3>
+          <h3 className="text-slate-800">${userLoanBalance.toLocaleString()}</h3>
           <p className="text-slate-500 text-sm mt-1">Your current loan balance</p>
         </div>
         
@@ -147,7 +175,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             </div>
             <p className="text-slate-600 text-sm">Investment Profit</p>
           </div>
-          <h3 className="text-slate-800">₳{userInvestmentProfit.toLocaleString()}</h3>
+          <h3 className="text-slate-800">${userInvestmentProfit.toLocaleString()}</h3>
           <p className="text-emerald-600 text-sm mt-1">Your investment returns</p>
         </div>
       </div>
