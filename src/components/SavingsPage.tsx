@@ -1,6 +1,6 @@
 import { TrendingUp, Plus, Target, Calendar, Users, Wallet } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 
 export function SavingsPage() {
   const [totalSavings, setTotalSavings] = useState(0);
@@ -124,6 +124,26 @@ export function SavingsPage() {
     const updatedHistory = [newEntry, ...existingHistory];
     setDepositHistory(updatedHistory);
     localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+
+    // Also update group approved members so admin sees this deposit
+    try {
+      const approved = JSON.parse(localStorage.getItem('safe_save_approved_members') || '[]');
+      const idx = approved.findIndex((m: any) => m.email === currentUser.email);
+      if (idx !== -1) {
+        const member = { ...approved[idx] };
+        const memberSavings = Array.isArray(member.savings) ? member.savings.slice() : [];
+        memberSavings.unshift({ amount, date: new Date().toISOString() });
+        member.savings = memberSavings;
+        member.totalSavings = (Number(member.totalSavings || 0) + amount);
+        approved[idx] = member;
+        localStorage.setItem('safe_save_approved_members', JSON.stringify(approved));
+
+        // Notify same-tab listeners
+        try { window.dispatchEvent(new Event('safe_save_approved_members_updated')); } catch (e) { /* ignore */ }
+      }
+    } catch (e) {
+      // ignore malformed storage
+    }
 
     toast.success(`₳${amount} deposited successfully!`, {
       description: 'Your savings have been updated'

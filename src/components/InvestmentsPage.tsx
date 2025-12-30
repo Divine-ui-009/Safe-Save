@@ -2,7 +2,7 @@ import { TrendingUp, Building2, Leaf, Store, CheckCircle, Clock, AlertCircle } f
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-const investments = [
+const DEFAULT_INVESTMENTS = [
   {
     id: 1,
     title: 'Real Estate Project',
@@ -69,9 +69,18 @@ const getStatusConfig = (status: string) => {
 export function InvestmentsPage() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedInvestment, setSelectedInvestment] = useState<any | null>(null);
-  const totalInvested = investments.reduce((sum, inv) => sum + inv.invested, 0);
-  const totalProfit = investments.reduce((sum, inv) => sum + inv.profitSoFar, 0);
-  const avgROI = totalProfit / totalInvested * 100;
+  const [investments, setInvestments] = useState<any[]>(() => {
+    try {
+      const raw = localStorage.getItem('safe_save_investments');
+      return raw ? JSON.parse(raw) : DEFAULT_INVESTMENTS.slice();
+    } catch {
+      return DEFAULT_INVESTMENTS.slice();
+    }
+  });
+
+  const totalInvested = investments.reduce((sum, inv) => sum + Number(inv.invested || 0), 0);
+  const totalProfit = investments.reduce((sum, inv) => sum + Number(inv.profitSoFar || 0), 0);
+  const avgROI = totalInvested > 0 ? (totalProfit / totalInvested) * 100 : 0;
 
   const [userInvestmentProfit, setUserInvestmentProfit] = useState(0);
 
@@ -84,6 +93,25 @@ export function InvestmentsPage() {
     } catch {
       // ignore parse errors
     }
+
+    const handleCustom = () => {
+      try {
+        const raw = localStorage.getItem('safe_save_investments');
+        if (raw) setInvestments(JSON.parse(raw));
+      } catch {}
+    };
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'safe_save_investments') handleCustom();
+    };
+
+    window.addEventListener('safe_save_investments_updated', handleCustom as EventListener);
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      window.removeEventListener('safe_save_investments_updated', handleCustom as EventListener);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   const handleViewDetails = (investment: any) => {
@@ -128,26 +156,30 @@ export function InvestmentsPage() {
       <div className="px-6 mb-8">
         <h4 className="text-slate-800 mb-4">Active & Past Investments</h4>
         <div className="space-y-4">
-          {investments.map((investment) => {
+          {investments?.map((investment) => {
             const statusConfig = getStatusConfig(investment.status);
             const StatusIcon = statusConfig.icon;
-            const InvestmentIcon = investment.icon;
+            const InvestmentIcon = investment.icon || Building2;
 
             return (
               <div key={investment.id} className="bg-white rounded-2xl shadow-md p-5">
                 {/* Header */}
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 ${investment.color} rounded-xl flex items-center justify-center`}>
-                      <InvestmentIcon className="w-6 h-6 text-white" />
+                    <div className={`w-12 h-12 ${investment.color || 'bg-amber-500'} rounded-xl flex items-center justify-center`}>
+                      {typeof InvestmentIcon === 'function' ? (
+                        <InvestmentIcon className="w-6 h-6 text-white" />
+                      ) : (
+                        <div className="w-6 h-6 rounded bg-white/30" />
+                      )}
                     </div>
                     <div>
                       <h4 className="text-slate-800">{investment.title}</h4>
-                      <p className="text-slate-500 text-sm">₳{investment.invested.toLocaleString()} invested</p>
+                      <p className="text-slate-500 text-sm">₳{Number(investment.invested || 0).toLocaleString()} invested</p>
                     </div>
                   </div>
                   <div className={`${statusConfig.bg} ${statusConfig.text} px-3 py-1 rounded-full flex items-center gap-1`}>
-                    <StatusIcon className="w-3 h-3" />
+                    {typeof StatusIcon === 'function' ? <StatusIcon className="w-3 h-3" /> : <div className="w-3 h-3 rounded bg-white/30" />}
                     <span className="text-xs">{statusConfig.label}</span>
                   </div>
                 </div>
@@ -160,7 +192,7 @@ export function InvestmentsPage() {
                   </div>
                   <div className="bg-emerald-50 rounded-xl p-3">
                     <p className="text-emerald-700 text-sm mb-1">Profit So Far</p>
-                    <p className="text-emerald-800">₳{investment.profitSoFar.toLocaleString()}</p>
+                    <p className="text-emerald-800">₳{Number(investment.profitSoFar || 0).toLocaleString()}</p>
                   </div>
                 </div>
 
@@ -169,12 +201,12 @@ export function InvestmentsPage() {
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-slate-600 text-sm">Progress</p>
-                      <span className="text-slate-800 text-sm">{investment.progress}%</span>
+                      <span className="text-slate-800 text-sm">{Number(investment.progress || 0)}%</span>
                     </div>
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
                       <div 
-                        className={`h-full ${investment.color} rounded-full`}
-                        style={{ width: `${investment.progress}%` }}
+                        className={`h-full ${investment.color || 'bg-amber-500'} rounded-full`}
+                        style={{ width: `${Number(investment.progress || 0)}%` }}
                       />
                     </div>
                   </div>
@@ -258,19 +290,19 @@ export function InvestmentsPage() {
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="bg-blue-50 rounded-xl p-3">
                   <p className="text-blue-700 text-xs mb-1">Total Investment</p>
-                  <p className="text-blue-800">₳{selectedInvestment.invested.toLocaleString()}</p>
+                  <p className="text-blue-800">₳{Number(selectedInvestment.invested || 0).toLocaleString()}</p>
                 </div>
                 <div className="bg-emerald-50 rounded-xl p-3">
                   <p className="text-emerald-700 text-xs mb-1">Current Profit</p>
-                  <p className="text-emerald-800">₳{selectedInvestment.profitSoFar.toLocaleString()}</p>
+                  <p className="text-emerald-800">₳{Number(selectedInvestment.profitSoFar || 0).toLocaleString()}</p>
                 </div>
                 <div className="bg-purple-50 rounded-xl p-3">
                   <p className="text-purple-700 text-xs mb-1">Expected ROI</p>
-                  <p className="text-purple-800">{selectedInvestment.expectedROI}%</p>
+                  <p className="text-purple-800">{Number(selectedInvestment.expectedROI || 0)}%</p>
                 </div>
                 <div className="bg-amber-50 rounded-xl p-3">
                   <p className="text-amber-700 text-xs mb-1">Project Status</p>
-                  <p className="text-amber-800">75% Complete</p>
+                  <p className="text-amber-800">{Number(selectedInvestment.progress || 0)}% Complete</p>
                 </div>
               </div>
             </div>

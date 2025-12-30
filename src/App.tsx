@@ -1,3 +1,4 @@
+// App.tsx
 import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { LoginScreen } from './components/LoginScreen';
@@ -20,6 +21,9 @@ import { AdminInvestments } from './components/AdminInvestments';
 import { AdminMembers } from './components/AdminMembers';
 import { AdminAlerts } from './components/AdminAlerts';
 
+// ✅ Import userStorage functions
+import { getCurrentUser, setCurrentUser } from './components/data/userStorage';
+
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showSignUp, setShowSignUp] = useState(false);
@@ -30,12 +34,14 @@ export default function App() {
   const [userType, setUserType] = useState<'member' | 'admin'>('member');
   const [activeScreen, setActiveScreen] = useState('dashboard');
   const [adminScreen, setAdminScreen] = useState<'home' | 'savings' | 'loans' | 'investments' | 'members' | 'alerts'>('home');
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUserState, setCurrentUserState] = useState<any>(null);
 
+  // ✅ Main login handler
   const handleLogin = () => {
-    // Get current user from localStorage
-    const user = JSON.parse(localStorage.getItem('safe_save_current_user') || '{}');
-    setCurrentUser(user);
+    const user = getCurrentUser(); // read from userStorage
+    if (!user) return;
+
+    setCurrentUserState(user);
     setUserType(user.accountType || 'member');
     setIsLoggedIn(true);
     setShowSignUp(false);
@@ -45,8 +51,9 @@ export default function App() {
     setFromSignUp(false);
   };
 
+  // Admin login
   const handleAdminLogin = () => {
-    setCurrentUser(null);
+    setCurrentUserState(null);
     setUserType('admin');
     setIsLoggedIn(true);
     setShowSignUp(false);
@@ -56,17 +63,16 @@ export default function App() {
     setFromSignUp(false);
   };
 
-  const handleShowWalletConnect = () => {
-    setShowWalletConnect(true);
-    setShowSignIn(false);
-    setShowAdminSignIn(false);
-    setShowSignUp(false);
-    setFromSignUp(false);
-    setUserType('member');
+  // Wallet Connect
+  const handleWalletConnect = () => {
+    // Example wallet user
+    const walletUser = { email: 'wallet@example.com', accountType: 'member' };
+    setCurrentUser(walletUser); // save in userStorage
+    handleLogin(); // redirect automatically
   };
 
+  // Show screens
   const handleShowSignIn = () => {
-    // Show unified sign in form for members
     setShowSignIn(true);
     setShowAdminSignIn(false);
     setShowSignUp(false);
@@ -74,11 +80,19 @@ export default function App() {
   };
 
   const handleShowAdminSignIn = () => {
-    // Show admin sign in form
     setShowAdminSignIn(true);
     setShowSignIn(false);
     setShowSignUp(false);
     setShowWalletConnect(false);
+  };
+
+  const handleShowWalletConnectScreen = () => {
+    setShowWalletConnect(true);
+    setShowSignIn(false);
+    setShowAdminSignIn(false);
+    setShowSignUp(false);
+    setFromSignUp(false);
+    setUserType('member');
   };
 
   const handleJoinGroup = () => {
@@ -108,28 +122,23 @@ export default function App() {
     setActiveScreen(screen);
   };
 
+  // ✅ Render login/signup flows
   if (!isLoggedIn) {
     if (showWalletConnect) {
-      return (
-        <WalletConnectForm
-          onConnect={handleLogin}
-          onBack={handleBackToLogin}
-          fromSignUp={fromSignUp}
-        />
-      );
+      return <WalletConnectForm onConnect={handleWalletConnect} onBack={handleBackToLogin} fromSignUp={fromSignUp} />;
     }
     if (showAdminSignIn) {
       return <AdminSignInForm onSignIn={handleAdminLogin} onBack={handleBackToLogin} />;
     }
     if (showSignIn) {
-      return <SignInForm onSignIn={handleLogin} onBack={handleBackToLogin} onWalletSignIn={handleShowWalletConnect} />;
+      return <SignInForm onSignIn={handleLogin} onBack={handleBackToLogin} onWalletSignIn={handleShowWalletConnectScreen} />;
     }
     if (showSignUp) {
       return <SignUpForm onSignUp={handleSignUpComplete} onBack={handleBackToLogin} />;
     }
     return (
       <LoginScreen
-        onLogin={handleShowWalletConnect}
+        onLogin={handleShowWalletConnectScreen}
         onJoinGroup={handleJoinGroup}
         onSignIn={handleShowSignIn}
         onAdminSignIn={handleShowAdminSignIn}
@@ -137,20 +146,15 @@ export default function App() {
     );
   }
 
-  // Admin view
+  // ✅ Admin view
   if (userType === 'admin') {
     return (
       <>
         <Toaster position="top-center" richColors />
         <div className="min-h-screen bg-slate-50">
           <div className="max-w-md mx-auto bg-white min-h-screen relative shadow-xl">
-            <AdminLayout
-              activeScreen={adminScreen}
-              onNavigate={setAdminScreen}
-            >
-              {adminScreen === 'home' && (
-                <AdminHome onNavigate={setAdminScreen} />
-              )}
+            <AdminLayout activeScreen={adminScreen} onNavigate={setAdminScreen}>
+              {adminScreen === 'home' && <AdminHome onNavigate={setAdminScreen} />}
               {adminScreen === 'savings' && <AdminSavings />}
               {adminScreen === 'loans' && <AdminLoans />}
               {adminScreen === 'investments' && <AdminInvestments />}
@@ -163,22 +167,18 @@ export default function App() {
     );
   }
 
-  // Member view
+  // ✅ Member view
   return (
     <>
       <Toaster position="top-center" richColors />
       <div className="min-h-screen bg-slate-50">
-        {/* Mobile Container */}
         <div className="max-w-md mx-auto bg-white min-h-screen relative shadow-xl">
-          {/* Render Active Screen */}
           {activeScreen === 'dashboard' && <Dashboard onNavigate={handleNavigate} />}
           {activeScreen === 'savings' && <SavingsPage />}
           {activeScreen === 'loans' && <LoanPage />}
           {activeScreen === 'investments' && <InvestmentsPage />}
           {activeScreen === 'rewards' && <RewardsPage />}
           {activeScreen === 'transparency' && <TransparencyPage />}
-
-          {/* Bottom Navigation */}
           <BottomNav activeScreen={activeScreen} onNavigate={handleNavigate} />
         </div>
       </div>
