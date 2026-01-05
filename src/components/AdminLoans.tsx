@@ -180,6 +180,7 @@ export function AdminLoans() {
             <Bell className="w-5 h-5 text-slate-400" />
             <p className="text-slate-600 text-sm">No pending loan requests right now.</p>
           </div>
+          
         ) : (
           <div className="space-y-3">
             {loanRequests.map((loan) => (
